@@ -1,0 +1,52 @@
+# IDE/tool settings
+.claude/
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Models - ignore actual model files but keep folder
+models/*
+!models/.gitkeep
+
+# Dataset - ignore content but keep folder structure
+# Must un-ignore subdirectory paths first so git can descend into them
+dataset/*
+!dataset/.gitkeep
+!dataset/helmet-detection/
+!dataset/personnel-intrusion-detection/
+!dataset/fire-detection/
+dataset/helmet-detection/*
+!dataset/helmet-detection/.gitkeep
+!dataset/helmet-detection/images/
+dataset/helmet-detection/images/*
+!dataset/helmet-detection/images/.gitkeep
+dataset/personnel-intrusion-detection/*
+!dataset/personnel-intrusion-detection/.gitkeep
+dataset/fire-detection/*
+!dataset/fire-detection/.gitkeep
+
+# Config with sensitive/local data
+config/zones.json
+
+# Output - ignore generated files
+output/videos/
+output/videos_h264/
+output/logs/
+output/screenshots/
+output/TEST_REPORT.md
+
+# Large/binary files in root
+*.pt
+*.zip
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.avi
+
+# Zone identifier files
+*:Zone.Identifier
