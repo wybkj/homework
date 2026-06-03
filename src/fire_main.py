@@ -52,7 +52,10 @@ def process_video(video_path, output_video, output_log,
 
     detector = FireDetector(confidence=confidence)
 
-    cap = cv2.VideoCapture(video_path)
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise IOError(f"无法打开视频文件（可能格式不支持或文件损坏）: {video_path}")
+
     fps    = cap.get(cv2.CAP_PROP_FPS) or 15
     width  = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -93,13 +96,13 @@ def process_video(video_path, output_video, output_log,
                 'detections': len(detections),
                 'max_conf': f'{max(d["confidence"] for d in detections):.2f}'
             })
-            print(f"  🔥 告警! 帧 {frame_no} ({timestamp:.1f}s)  "
+            print(f"  [FIRE] 告警! 帧 {frame_no} ({timestamp:.1f}s)  "
                   f"检测数:{len(detections)}  "
                   f"最高置信度:{alarm_history[-1]['max_conf']}")
 
         if alarm_counter == 0 and alarm_active:
             alarm_active = False
-            print(f"  ✓  告警解除 帧 {frame_no}")
+            print(f"  [OK]  告警解除 帧 {frame_no}")
 
         # 绘制
         frame = detector.draw(frame, detections)
@@ -143,22 +146,40 @@ def main():
     if not args.batch and not args.video:
         parser.error('请指定 --video 或 --batch')
 
+    if args.video and not Path(args.video).exists():
+        print(f"错误: 视频文件不存在: {args.video}")
+        return 1
+
     videos = (list(Path('dataset/fire-detection').glob('*.avi'))
               if args.batch else [Path(args.video)])
     videos = [v for v in videos if not v.name.endswith(':Zone.Identifier')]
 
+    if not videos:
+        src = 'dataset/fire-detection/' if args.batch else args.video
+        print(f"错误: 未找到可处理的视频文件: {src}")
+        return 1
+
+    success = 0
     for vid in videos:
         stem = vid.stem
-        process_video(
-            video_path=str(vid),
-            output_video=f'output/videos/fire_{stem}_processed.mp4',
-            output_log=f'output/logs/fire_{stem}_log.csv',
-            confidence=args.confidence,
-            alarm_threshold=args.alarm_threshold,
-        )
+        try:
+            process_video(
+                video_path=str(vid),
+                output_video=f'output/videos/fire_{stem}_processed.mp4',
+                output_log=f'output/logs/fire_{stem}_log.csv',
+                confidence=args.confidence,
+                alarm_threshold=args.alarm_threshold,
+            )
+            success += 1
+        except (FileNotFoundError, IOError, RuntimeError) as e:
+            print(f"\n处理失败 [{vid.name}]: {e}")
+        except Exception as e:
+            print(f"\n未预期的错误 [{vid.name}]: {e}")
 
     print(f"\n{'='*55}")
-    print(f"全部处理完成，共 {len(videos)} 个视频")
+    print(f"处理完成: {success}/{len(videos)} 个视频成功")
+    if success < len(videos):
+        print(f"         {len(videos) - success} 个视频失败")
     print(f"{'='*55}")
 
 

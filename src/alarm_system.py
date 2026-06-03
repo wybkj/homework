@@ -28,22 +28,45 @@ class AlarmSystem:
         # 加载区域配置
         self.load_zones(zones_config_path)
 
-        print(f"✓ 告警系统初始化完成")
+        print(f"[OK] 告警系统初始化完成")
         print(f"  告警阈值: {alarm_threshold} 帧")
         print(f"  安全区域顶点数: {len(self.safe_zone)}")
     def load_zones(self, config_path):
         """加载区域配置"""
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config = json.load(f)
+        if not Path(config_path).exists():
+            raise FileNotFoundError(
+                f"区域配置文件不存在: {config_path}\n"
+                f"请先运行区域识别模块生成配置:\n"
+                f"  python src/zone_detector.py --video <视频路径>"
+            )
+
+        try:
+            with open(config_path, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+        except json.JSONDecodeError as e:
+            raise ValueError(
+                f"区域配置文件格式错误: {config_path}\n"
+                f"请重新运行区域识别模块生成配置\n"
+                f"原始错误: {e}"
+            )
+
+        if 'safe_zone' not in config or len(config['safe_zone']) < 3:
+            raise ValueError(
+                f"区域配置中缺少有效的 safe_zone: {config_path}\n"
+                f"safe_zone 至少需要 3 个顶点"
+            )
 
         self.safe_zone = np.array(config['safe_zone'], dtype=np.int32)
 
         fz = config.get('forbidden_zone', [])
         self.forbidden_zone = np.array(fz, dtype=np.int32) if fz else None
 
-        if self.forbidden_zone is not None:
-            print(f"✓ 区域配置加载完成: {config_path}")
+        if self.forbidden_zone is not None and len(self.forbidden_zone) >= 3:
+            print(f"区域配置加载完成: {Path(config_path).name}")
             print(f"  禁止区域顶点数: {len(self.forbidden_zone)}")
+        elif self.forbidden_zone is not None:
+            print(f"警告: 禁止区域顶点不足 ({len(self.forbidden_zone)} 个)，回退到安全区域外判定")
+            self.forbidden_zone = None
         else:
             print("警告: 未找到禁止区域配置，将使用安全区域外判定（旧逻辑）")
 
@@ -89,13 +112,13 @@ class AlarmSystem:
         if self.violation_counter >= self.alarm_threshold and not self.alarm_active:
             self.alarm_active = True
             self.log_alarm(frame_number, timestamp, len(violations))
-            print(f"⚠️  告警触发! 帧号: {frame_number}, 违规人数: {len(violations)}")
+            print(f"[WARN]️  告警触发! 帧号: {frame_number}, 违规人数: {len(violations)}")
 
         # 判断是否解除告警
         if len(violations) == 0 and self.alarm_active:
             if self.violation_counter == 0:
                 self.alarm_active = False
-                print(f"✓ 告警解除! 帧号: {frame_number}")
+                print(f"[OK] 告警解除! 帧号: {frame_number}")
 
         return violations, safe_persons
 
@@ -168,13 +191,13 @@ class AlarmSystem:
 
         # 告警状态
         if self.alarm_active:
-            status_text = "⚠️ ALARM ACTIVE"
+            status_text = "[WARN]️ ALARM ACTIVE"
             status_color = (0, 0, 255)
             # 闪烁效果
             if (frame_number // 5) % 2 == 0:
                 cv2.rectangle(frame, (0, 0), (width, 100), (0, 0, 255), 5)
         else:
-            status_text = "✓ SAFE"
+            status_text = "[OK] SAFE"
             status_color = (0, 255, 0)
 
         cv2.putText(frame, status_text, (20, 40),
@@ -202,7 +225,7 @@ class AlarmSystem:
             writer.writeheader()
             writer.writerows(self.alarm_history)
 
-        print(f"✓ 告警日志已保存: {output_path}")
+        print(f"[OK] 告警日志已保存: {output_path}")
         print(f"  总告警次数: {len(self.alarm_history)}")
 
     def get_statistics(self):

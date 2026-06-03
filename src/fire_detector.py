@@ -6,13 +6,26 @@
 
 import cv2
 import numpy as np
+from pathlib import Path
 from ultralytics import YOLO
 
 
 class FireDetector:
     # 置信度较低以提高低画质视频的召回率
     def __init__(self, model_path='models/fire_smoke_shou.pt', confidence=0.35):
-        self.model = YOLO(model_path)
+        if not Path(model_path).exists():
+            raise FileNotFoundError(
+                f"火焰检测模型文件不存在: {model_path}\n"
+                f"请从 Hugging Face (raidavid/yolov8_fire_and_smoke) 下载模型文件，\n"
+                f"并放置到 models/ 目录下"
+            )
+        try:
+            self.model = YOLO(model_path)
+        except Exception as e:
+            raise RuntimeError(
+                f"无法加载火焰检测模型: {model_path}\n"
+                f"原始错误: {e}"
+            )
         self.confidence = confidence
         self.class_names = self.model.names  # {0: 'Fire', 1: 'Smoke'}
 

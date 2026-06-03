@@ -34,12 +34,16 @@ def process_video(video_path, zones_config, output_video, output_log,
     person_detector = PersonDetector(confidence_threshold=confidence)
     alarm_system = AlarmSystem(zones_config, alarm_threshold=alarm_threshold)
 
+    # 检查视频文件
+    if not Path(video_path).exists():
+        raise FileNotFoundError(f"视频文件不存在: {video_path}")
+
     # 打开视频
     print(f"\n2. 打开视频: {video_path}")
-    cap = cv2.VideoCapture(video_path)
+    cap = cv2.VideoCapture(str(video_path))
 
     if not cap.isOpened():
-        raise ValueError(f"无法打开视频: {video_path}")
+        raise IOError(f"无法打开视频文件（可能格式不支持或文件损坏）: {video_path}")
 
     # 获取视频属性
     fps = int(cap.get(cv2.CAP_PROP_FPS))
@@ -142,7 +146,14 @@ def process_video(video_path, zones_config, output_video, output_log,
 def batch_process(dataset_dir, zones_config, output_dir):
     """批量处理所有视频"""
     dataset_path = Path(dataset_dir)
+    if not dataset_path.exists():
+        print(f"错误: 数据集目录不存在: {dataset_dir}")
+        return
+
     video_files = list(dataset_path.glob("*.mp4"))
+    if not video_files:
+        print(f"错误: 数据集目录中没有 .mp4 视频文件: {dataset_dir}")
+        return
 
     print(f"\n找到 {len(video_files)} 个视频文件")
 
@@ -162,7 +173,7 @@ def batch_process(dataset_dir, zones_config, output_dir):
                 output_log=str(output_log)
             )
         except Exception as e:
-            print(f"❌ 处理失败: {e}")
+            print(f"[ERROR] 处理失败: {e}")
             continue
 
     print(f"\n\n{'='*60}")
@@ -209,7 +220,7 @@ def main():
 
     # 检查区域配置文件
     if not Path(args.zones_config).exists():
-        print(f"❌ 区域配置文件不存在: {args.zones_config}")
+        print(f"[ERROR] 区域配置文件不存在: {args.zones_config}")
         print(f"请先运行区域识别模块:")
         print(f"  python src/zone_detector.py --video <视频路径>")
         return
@@ -224,15 +235,22 @@ def main():
         output_video = Path(args.output_dir) / "videos" / f"{video_name}_processed.mp4"
         output_log = Path(args.output_dir) / "logs" / f"{video_name}_log.csv"
 
-        process_video(
-            video_path=args.video,
-            zones_config=args.zones_config,
-            output_video=str(output_video),
-            output_log=str(output_log),
-            confidence=args.confidence,
-            alarm_threshold=args.alarm_threshold,
-            save_violations=not args.no_save_violations
-        )
+        try:
+            process_video(
+                video_path=args.video,
+                zones_config=args.zones_config,
+                output_video=str(output_video),
+                output_log=str(output_log),
+                confidence=args.confidence,
+                alarm_threshold=args.alarm_threshold,
+                save_violations=not args.no_save_violations
+            )
+        except (FileNotFoundError, IOError, RuntimeError, ValueError) as e:
+            print(f"\n处理失败: {e}")
+            return 1
+        except Exception as e:
+            print(f"\n未预期的错误: {e}")
+            return 1
 
 
 if __name__ == "__main__":
