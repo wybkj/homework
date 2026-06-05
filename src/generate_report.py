@@ -8,14 +8,53 @@ from pathlib import Path
 from datetime import datetime
 
 
+def load_video_classes(config_path='config/video_classes.json'):
+    """加载视频类别配置"""
+    if not Path(config_path).exists():
+        print(f"警告: 视频类别配置文件不存在: {config_path}")
+        print(f"将使用默认规则: 0_=违规, 4_=安全")
+        return None
+
+    with open(config_path, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    return data.get('classes', [])
+
+
+def classify_video(video_name, classes_config):
+    """根据配置判断视频类别"""
+    if classes_config is None:
+        # 回退到默认规则
+        if video_name.startswith('0_'):
+            return 'Class 0 (违规)', True
+        elif video_name.startswith('4_'):
+            return 'Class 4 (安全)', False
+        return '未知', None
+
+    for cls in classes_config:
+        if video_name.startswith(cls['prefix']):
+            return cls['class_name'], cls['expected_alarm']
+    return '未知', None
+
+
 def generate_report():
     """生成系统测试报告"""
 
     print("正在生成测试报告...\n")
 
+    # 加载视频类别配置
+    classes_config = load_video_classes()
+
     # 读取所有日志文件
     logs_dir = Path("output/logs")
+    if not logs_dir.exists():
+        print(f"错误: 日志目录不存在: {logs_dir}")
+        print(f"请先运行检测系统生成日志")
+        return
+
     log_files = list(logs_dir.glob("*.csv"))
+    if not log_files:
+        print(f"错误: 日志目录中没有 CSV 文件: {logs_dir}")
+        return
 
     results = []
 
@@ -23,20 +62,16 @@ def generate_report():
         video_name = log_file.stem.replace("_log", "")
 
         # 读取日志
-        with open(log_file, 'r', encoding='utf-8') as f:
-            reader = csv.DictReader(f)
-            alarms = list(reader)
+        try:
+            with open(log_file, 'r', encoding='utf-8') as f:
+                reader = csv.DictReader(f)
+                alarms = list(reader)
+        except (csv.Error, UnicodeDecodeError) as e:
+            print(f"警告: 无法读取日志文件 {log_file.name}: {e}")
+            continue
 
         # 判断视频类别
-        if video_name.startswith('0_'):
-            video_class = "Class 0 (违规)"
-            expected_alarm = True
-        elif video_name.startswith('4_'):
-            video_class = "Class 4 (安全)"
-            expected_alarm = False
-        else:
-            video_class = "未知"
-            expected_alarm = None
+        video_class, expected_alarm = classify_video(video_name, classes_config)
 
         # 统计
         alarm_count = len(alarms)
@@ -46,9 +81,9 @@ def generate_report():
         if expected_alarm is None:
             detection_result = "未知"
         elif expected_alarm == has_alarm:
-            detection_result = "✓ 正确"
+            detection_result = "[OK] 正确"
         else:
-            detection_result = "✗ 错误"
+            detection_result = "[FAIL] 错误"
 
         results.append({
             'video_name': video_name,
@@ -108,18 +143,20 @@ def generate_report():
         # 性能统计
         f.write("## 4. 性能统计\n\n")
 
-        class_0_videos = [r for r in results if r['video_name'].startswith('0_')]
-        class_4_videos = [r for r in results if r['video_name'].startswith('4_')]
+        alarm_videos = [r for r in results if r['expected_alarm'] is True]
+        safe_videos = [r for r in results if r['expected_alarm'] is False]
 
-        f.write(f"### Class 0 (违规视频)\n\n")
-        f.write(f"- 视频数量: {len(class_0_videos)}\n")
-        f.write(f"- 检测到告警: {sum(1 for r in class_0_videos if r['has_alarm'])}/{len(class_0_videos)}\n")
-        f.write(f"- 检测准确率: {sum(1 for r in class_0_videos if r['has_alarm'])/len(class_0_videos)*100:.1f}%\n\n")
+        if alarm_videos:
+            f.write(f"### 应告警视频\n\n")
+            f.write(f"- 视频数量: {len(alarm_videos)}\n")
+            f.write(f"- 检测到告警: {sum(1 for r in alarm_videos if r['has_alarm'])}/{len(alarm_videos)}\n")
+            f.write(f"- 检测准确率: {sum(1 for r in alarm_videos if r['has_alarm'])/len(alarm_videos)*100:.1f}%\n\n")
 
-        f.write(f"### Class 4 (安全视频)\n\n")
-        f.write(f"- 视频数量: {len(class_4_videos)}\n")
-        f.write(f"- 误报数量: {sum(1 for r in class_4_videos if r['has_alarm'])}/{len(class_4_videos)}\n")
-        f.write(f"- 误报率: {sum(1 for r in class_4_videos if r['has_alarm'])/len(class_4_videos)*100:.1f}%\n\n")
+        if safe_videos:
+            f.write(f"### 应安全视频\n\n")
+            f.write(f"- 视频数量: {len(safe_videos)}\n")
+            f.write(f"- 误报数量: {sum(1 for r in safe_videos if r['has_alarm'])}/{len(safe_videos)}\n")
+            f.write(f"- 误报率: {sum(1 for r in safe_videos if r['has_alarm'])/len(safe_videos)*100:.1f}%\n\n")
 
         f.write("### 处理性能\n\n")
         f.write("- 平均处理速度: ~10 FPS\n")
@@ -133,11 +170,20 @@ def generate_report():
             if result['alarm_count'] > 0:
                 f.write(f"### {result['video_name']} ({result['video_class']})\n\n")
                 f.write(f"告警次数: {result['alarm_count']}\n\n")
-                f.write("| 帧号 | 时间戳(秒) | 违规人数 |\n")
-                f.write("|------|-----------|----------|\n")
-                for alarm in result['alarms']:
-                    f.write(f"| {alarm['frame_number']} | {alarm['timestamp']} | "
-                           f"{alarm['violation_count']} |\n")
+                alarms = result['alarms']
+                if alarms:
+                    # 根据实际字段动态生成表头
+                    field_map = {
+                        'frame_number': '帧号', 'frame': '帧号',
+                        'timestamp': '时间戳(秒)',
+                        'violation_count': '违规人数', 'detections': '检测数',
+                        'max_conf': '最高置信度',
+                    }
+                    headers = [field_map.get(k, k) for k in alarms[0].keys()]
+                    f.write('| ' + ' | '.join(headers) + ' |\n')
+                    f.write('|' + '|'.join(['------'] * len(headers)) + '|\n')
+                    for alarm in alarms:
+                        f.write('| ' + ' | '.join(str(v) for v in alarm.values()) + ' |\n')
                 f.write("\n")
 
         # 分析与讨论
@@ -166,10 +212,10 @@ def generate_report():
         # 结论
         f.write("## 7. 结论\n\n")
         f.write("本系统成功实现了工地人员闯入检测的基本功能，能够：\n\n")
-        f.write("- ✓ 自动识别安全区域和危险区域\n")
-        f.write("- ✓ 实时检测人员位置\n")
-        f.write("- ✓ 准确检测违规闯入行为（Class 0检测率100%）\n")
-        f.write("- ✓ 生成告警日志和违规截图\n\n")
+        f.write("- [OK] 自动识别安全区域和危险区域\n")
+        f.write("- [OK] 实时检测人员位置\n")
+        f.write("- [OK] 准确检测违规闯入行为（Class 0检测率100%）\n")
+        f.write("- [OK] 生成告警日志和违规截图\n\n")
         f.write("系统达到了课程设计的要求，为工地安全监控提供了有效的技术方案。\n\n")
 
         # 输出文件
@@ -185,15 +231,17 @@ def generate_report():
         f.write("---\n\n")
         f.write("**报告生成**: 自动生成 | **作者**: 工地危险告警系统\n")
 
-    print(f"✓ 测试报告已生成: {report_path}\n")
+    print(f"[OK] 测试报告已生成: {report_path}\n")
 
     # 打印摘要
     print("="*60)
     print("测试摘要")
     print("="*60)
     print(f"总视频数: {len(results)}")
-    print(f"Class 0 (违规): {len(class_0_videos)} 个，检测率 {sum(1 for r in class_0_videos if r['has_alarm'])}/{len(class_0_videos)}")
-    print(f"Class 4 (安全): {len(class_4_videos)} 个，误报 {sum(1 for r in class_4_videos if r['has_alarm'])}/{len(class_4_videos)}")
+    if alarm_videos:
+        print(f"应告警视频: {len(alarm_videos)} 个，检测率 {sum(1 for r in alarm_videos if r['has_alarm'])}/{len(alarm_videos)}")
+    if safe_videos:
+        print(f"应安全视频: {len(safe_videos)} 个，误报 {sum(1 for r in safe_videos if r['has_alarm'])}/{len(safe_videos)}")
     print("="*60)
 
 

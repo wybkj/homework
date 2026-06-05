@@ -18,12 +18,25 @@ class PersonDetector:
             model_name: YOLO模型名称 (yolov8n.pt为最轻量级)
             confidence_threshold: 置信度阈值
         """
+        model_path = Path(model_name)
+        if not model_path.exists():
+            print(f"模型文件不存在: {model_name}")
+            print(f"ultralytics 将尝试自动下载，请确保网络连接正常...")
+
         print(f"正在加载YOLO模型: {model_name}")
-        self.model = YOLO(model_name)
+        try:
+            self.model = YOLO(model_name)
+        except Exception as e:
+            raise RuntimeError(
+                f"无法加载模型: {model_name}\n"
+                f"如果是从 Hugging Face 下载，请手动放置模型文件到 models/ 目录\n"
+                f"原始错误: {e}"
+            )
+
         self.confidence_threshold = confidence_threshold
         self.person_class_id = 0  # COCO数据集中person类别的ID为0
 
-        print(f"✓ 模型加载完成，置信度阈值: {confidence_threshold}")
+        print(f"模型加载完成，置信度阈值: {confidence_threshold}")
 
     def detect_persons(self, frame):
         """
@@ -119,11 +132,20 @@ def test_detector():
 
     args = parser.parse_args()
 
+    # 检查视频文件
+    video_path = Path(args.video)
+    if not video_path.exists():
+        print(f"错误: 视频文件不存在: {args.video}")
+        return
+
     # 创建检测器
     detector = PersonDetector(confidence_threshold=args.confidence)
 
     # 打开视频
     cap = cv2.VideoCapture(args.video)
+    if not cap.isOpened():
+        print(f"错误: 无法打开视频文件: {args.video}")
+        return
 
     # 获取视频属性
     fps = int(cap.get(cv2.CAP_PROP_FPS))
@@ -182,7 +204,7 @@ def test_detector():
     max_persons = np.max(person_detections)
     frames_with_persons = sum(1 for x in person_detections if x > 0)
 
-    print(f"\n✓ 处理完成!")
+    print(f"\n[OK] 处理完成!")
     print(f"\n检测统计:")
     print(f"  总帧数: {frame_count}")
     print(f"  检测到人员的帧数: {frames_with_persons} ({frames_with_persons/frame_count*100:.1f}%)")

@@ -1,0 +1,16 @@
+{
+  "classes": [
+    {
+      "prefix": "0_",
+      "class_name": "Class 0 (违规)",
+      "description": "人员闯入禁止区域",
+      "expected_alarm": true
+    },
+    {
+      "prefix": "4_",
+      "class_name": "Class 4 (安全)",
+      "description": "人员在安全通道内行走",
+      "expected_alarm": false
+    }
+  ]
+}

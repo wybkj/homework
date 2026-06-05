@@ -22,12 +22,19 @@ class ZoneDetector:
 
     def extract_first_frame(self, video_path):
         """提取视频首帧"""
+        if not Path(video_path).exists():
+            raise FileNotFoundError(f"视频文件不存在: {video_path}")
+
         cap = cv2.VideoCapture(video_path)
+        if not cap.isOpened():
+            cap.release()
+            raise IOError(f"无法打开视频文件（可能格式不支持或文件损坏）: {video_path}")
+
         ret, frame = cap.read()
         cap.release()
 
         if not ret:
-            raise ValueError(f"无法读取视频: {video_path}")
+            raise ValueError(f"无法从视频读取帧数据: {video_path}")
 
         return frame
 
@@ -118,7 +125,7 @@ class ZoneDetector:
         right_arr = np.array(right_pts[::step], dtype=np.int32)
         forbidden_polygon = np.vstack([left_arr, right_arr[::-1]])
 
-        print(f"✓ 检测到禁止区域，顶点数: {len(forbidden_polygon)}")
+        print(f"[OK] 检测到禁止区域，顶点数: {len(forbidden_polygon)}")
         return forbidden_polygon
 
     def visualize_zones(self, frame, safe_zone, forbidden_zone):
@@ -159,7 +166,7 @@ class ZoneDetector:
         with open(output_path, 'w', encoding='utf-8') as f:
             json.dump(config, f, indent=2, ensure_ascii=False)
 
-        print(f"✓ 区域配置已保存到: {output_path}")
+        print(f"[OK] 区域配置已保存到: {output_path}")
 
     def process_video(self, video_path, output_config_path, visualize=True,
                       manual_forbidden=None):
@@ -174,19 +181,22 @@ class ZoneDetector:
 
         # 提取首帧
         frame = self.extract_first_frame(video_path)
-        print(f"✓ 视频尺寸: {frame.shape[1]}x{frame.shape[0]}")
+        print(f"[OK] 视频尺寸: {frame.shape[1]}x{frame.shape[0]}")
 
         # 检测绿色安全区域
         safe_zone, green_mask = self.detect_green_zone(frame)
         if safe_zone is not None:
-            print(f"✓ 检测到安全区域，顶点数: {len(safe_zone)}")
+            print(f"[OK] 检测到安全区域，顶点数: {len(safe_zone)}")
 
         # 禁止区域：优先使用手动标注，否则自动颜色分割
         if manual_forbidden is not None:
             forbidden_zone = np.array(manual_forbidden, dtype=np.int32)
-            print(f"✓ 使用手动标注禁止区域，顶点数: {len(forbidden_zone)}")
-        else:
+            print(f"[OK] 使用手动标注禁止区域，顶点数: {len(forbidden_zone)}")
+        elif safe_zone is not None:
             forbidden_zone = self.detect_forbidden_zone(frame, safe_zone)
+        else:
+            print("警告: 无法检测禁止区域（安全区域未识别）")
+            forbidden_zone = None
 
         # 保存配置
         self.save_zones_config(safe_zone, forbidden_zone, output_config_path)
@@ -205,7 +215,7 @@ class ZoneDetector:
             output_dir.mkdir(parents=True, exist_ok=True)
             output_image = output_dir / "zone_detection_result.jpg"
             cv2.imwrite(str(output_image), combined)
-            print(f"✓ 可视化结果已保存到: {output_image}")
+            print(f"[OK] 可视化结果已保存到: {output_image}")
 
         return safe_zone, forbidden_zone
 
@@ -235,12 +245,16 @@ def main():
             parser.error('--manual-forbidden 格式错误，示例: "1256,0 1395,0 1736,1080 1011,1080"')
 
     detector = ZoneDetector()
-    detector.process_video(
-        video_path=args.video,
-        output_config_path=args.output,
-        visualize=not args.no_visualize,
-        manual_forbidden=manual_forbidden,
-    )
+    try:
+        detector.process_video(
+            video_path=args.video,
+            output_config_path=args.output,
+            visualize=not args.no_visualize,
+            manual_forbidden=manual_forbidden,
+        )
+    except (FileNotFoundError, IOError, ValueError) as e:
+        print(f"\n区域识别失败: {e}")
+        return 1
 
 
 if __name__ == "__main__":
