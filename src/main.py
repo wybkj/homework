@@ -87,10 +87,16 @@ def process_video(video_path, zones_config, output_video, output_log,
         # 检查位置并判断告警
         violations, safe_persons = alarm_system.check_persons(persons, frame_count, timestamp)
 
+        # 更新追踪状态（分配 track_id、更新轨迹、收集热力图数据）
+        alarm_system.update_tracks(persons, frame_count)
+
         # 绘制区域
         frame = alarm_system.draw_zones(frame)
 
-        # 绘制人员检测结果
+        # 绘制历史轨迹线
+        frame = alarm_system.draw_trails(frame, frame_count)
+
+        # 绘制人员检测结果（含 track_id 标签）
         frame = alarm_system.draw_persons_with_status(frame, violations, safe_persons)
 
         # 绘制告警状态
@@ -121,6 +127,16 @@ def process_video(video_path, zones_config, output_video, output_log,
     print(f"\n4. 保存结果...")
     alarm_system.save_alarm_log(output_log_path)
 
+    # 生成违规热力图
+    if len(alarm_system.violation_points) > 0:
+        print(f"\n5. 生成违规热力图...")
+        cap2 = cv2.VideoCapture(str(video_path))
+        ret, bg_frame = cap2.read()
+        cap2.release()
+        if ret:
+            heatmap_path = output_video_path.parent.parent / "screenshots" / f"{Path(video_path).stem}_heatmap.jpg"
+            alarm_system.generate_heatmap(bg_frame, str(heatmap_path))
+
     # 统计信息
     processing_time = time.time() - start_time
     stats = alarm_system.get_statistics()
@@ -131,6 +147,8 @@ def process_video(video_path, zones_config, output_video, output_log,
     print(f"处理时间: {processing_time:.2f} 秒")
     print(f"平均处理速度: {frame_count/processing_time:.2f} FPS")
     print(f"总告警次数: {stats['total_alarms']}")
+    print(f"追踪人员数: {stats['total_tracks']}")
+    print(f"违规位置点数: {stats['violation_points']}")
     print(f"\n输出文件:")
     print(f"  视频: {output_video_path}")
     print(f"  日志: {output_log_path}")
