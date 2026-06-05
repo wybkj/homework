@@ -40,6 +40,10 @@ homework/
 │   ├── videos/             # 处理后的视频
 │   ├── logs/               # 告警日志
 │   └── screenshots/        # 截图
+├── frontend/               # 前端展示页面（HTML/CSS/JS）
+│   ├── index.html          # 主页面
+│   ├── app.js              # 页面逻辑
+│   └── style.css           # 样式
 ├── venv/                   # Python 虚拟环境
 ├── requirements.txt
 ├── README.md
@@ -52,6 +56,7 @@ homework/
 - **OpenCV**: 图像处理和颜色分割
 - **YOLOv8n**: 人员检测（COCO预训练）
 - **NumPy**: 数值计算
+- **前端**: HTML / CSS / JavaScript（纯静态页面，无框架依赖）
 
 ## 环境配置
 
@@ -116,6 +121,33 @@ python src/fire_main.py --batch
 ```bash
 python src/generate_report.py
 ```
+
+### 前端展示页面
+
+前端是一个纯静态页面，用于可视化展示各模块的检测结果（视频回放、告警统计、截图等），无需构建工具。
+
+#### 启动方式
+
+由于前端通过相对路径引用 `output/` 目录下的视频和截图资源，需要**从项目根目录**启动 HTTP 服务：
+
+```bash
+# 在项目根目录下执行
+python -m http.server 8080
+```
+
+然后在浏览器中访问：
+
+```
+http://localhost:8080/frontend/index.html
+```
+
+> **注意**: 请确保已先运行上述检测程序生成 `output/videos_h264/` 和 `output/screenshots/` 目录下的结果文件，否则前端页面将无法加载视频和截图。
+
+#### 功能说明
+
+- **人员侵入检测**: 展示各场景的检测视频、告警次数和触发帧信息
+- **火焰烟雾检测**: 展示火灾视频检测结果和告警状态
+- **安全帽检测**: 展示安全帽佩戴检测的视频和图片样本
 
 ## 实现原理
 
