@@ -62,7 +62,7 @@ def process_video(video_path, output_video, output_log,
     Path(output_video).parent.mkdir(parents=True, exist_ok=True)
     Path(output_log).parent.mkdir(parents=True, exist_ok=True)
     out = cv2.VideoWriter(output_video,
-                          cv2.VideoWriter_fourcc(*'mp4v'),
+                          cv2.VideoWriter_fourcc(*'avc1'),
                           fps, (width, height))
 
     alarm_counter  = 0

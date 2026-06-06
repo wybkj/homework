@@ -8,7 +8,7 @@ const MODULES = {
         id: 'intrusion_0_te10',
         name: '场景 0-TE10',
         type: 'video',
-        src: '../output/videos_h264/0_te10_processed.mp4',
+        src: '../output/videos/0_te10_processed.mp4',
         thumb: '../output/screenshots/thumbs/0_te10.jpg',
         tags: ['video', 'alarm'],
         stats: [
@@ -27,7 +27,7 @@ const MODULES = {
         id: 'intrusion_0_te15',
         name: '场景 0-TE15',
         type: 'video',
-        src: '../output/videos_h264/0_te15_processed.mp4',
+        src: '../output/videos/0_te15_processed.mp4',
         thumb: '../output/screenshots/thumbs/0_te15.jpg',
         tags: ['video', 'alarm'],
         stats: [
@@ -45,7 +45,7 @@ const MODULES = {
         id: 'intrusion_4_te1',
         name: '场景 4-TE1',
         type: 'video',
-        src: '../output/videos_h264/4_te1_processed.mp4',
+        src: '../output/videos/4_te1_processed.mp4',
         thumb: '../output/screenshots/thumbs/4_te1.jpg',
         tags: ['video', 'safe'],
         stats: [
@@ -61,7 +61,7 @@ const MODULES = {
         id: 'intrusion_4_te13',
         name: '场景 4-TE13',
         type: 'video',
-        src: '../output/videos_h264/4_te13_processed.mp4',
+        src: '../output/videos/4_te13_processed.mp4',
         thumb: '../output/screenshots/thumbs/4_te13.jpg',
         tags: ['video', 'safe'],
         stats: [
@@ -79,7 +79,7 @@ const MODULES = {
         id: 'intrusion_4_te23',
         name: '场景 4-TE23',
         type: 'video',
-        src: '../output/videos_h264/4_te23_processed.mp4',
+        src: '../output/videos/4_te23_processed.mp4',
         thumb: '../output/screenshots/thumbs/4_te23.jpg',
         tags: ['video', 'safe'],
         stats: [
@@ -102,7 +102,7 @@ const MODULES = {
         id: 'fire_forest',
         name: '森林火灾',
         type: 'video',
-        src: '../output/videos_h264/fire_ForestFire1_processed.mp4',
+        src: '../output/videos/fire_ForestFire1_processed.mp4',
         thumb: '../output/screenshots/thumbs/fire_ForestFire1.jpg',
         tags: ['video', 'alarm'],
         stats: [
@@ -121,7 +121,7 @@ const MODULES = {
         id: 'fire_controlled',
         name: '受控燃烧',
         type: 'video',
-        src: '../output/videos_h264/fire_controlled3_processed.mp4',
+        src: '../output/videos/fire_controlled3_processed.mp4',
         thumb: '../output/screenshots/thumbs/fire_controlled3.jpg',
         tags: ['video', 'warn'],
         stats: [
@@ -139,7 +139,7 @@ const MODULES = {
         id: 'fire_backyard',
         name: '后院火灾',
         type: 'video',
-        src: '../output/videos_h264/fire_fBackYardFire_processed.mp4',
+        src: '../output/videos/fire_fBackYardFire_processed.mp4',
         thumb: '../output/screenshots/thumbs/fire_fBackYardFire.jpg',
         tags: ['video', 'alarm'],
         stats: [
@@ -157,7 +157,7 @@ const MODULES = {
         id: 'fire_fire1',
         name: '明火场景',
         type: 'video',
-        src: '../output/videos_h264/fire_fire1_processed.mp4',
+        src: '../output/videos/fire_fire1_processed.mp4',
         thumb: '../output/screenshots/thumbs/fire_fire1.jpg',
         tags: ['video', 'alarm'],
         stats: [
@@ -182,7 +182,7 @@ const MODULES = {
         id: 'helmet_v2_video',
         name: '工地视频（新模型 v2）',
         type: 'video',
-        src: '../output/videos_h264/hardhat_v2_result.mp4',
+        src: '../output/videos/hardhat_v2_result.mp4',
         thumb: '../output/screenshots/thumbs/helmet_v2.jpg',
         tags: ['video', 'warn'],
         stats: [
@@ -201,7 +201,7 @@ const MODULES = {
         id: 'helmet_old_video',
         name: '工地视频（旧模型对比）',
         type: 'video',
-        src: '../output/videos_h264/helmet_13921039-sd_426_240_30fps.mp4',
+        src: '../output/videos/helmet_13921039-sd_426_240_30fps.mp4',
         thumb: '../output/screenshots/thumbs/helmet_old.jpg',
         tags: ['video', 'safe'],
         stats: [
@@ -312,7 +312,7 @@ function showDetail(moduleKey, sampleId) {
   if (sample.type === 'video') {
     detailMedia.innerHTML = `
       <video controls autoplay muted loop style="width:100%">
-        <source src="${sample.src}" type="video/mp4">
+        <source src="${sample.src}" type='video/mp4; codecs="avc1.42E01E"'>
       </video>
       ${sample.snap ? `
         <div style="padding:12px;border-top:1px solid var(--border)">

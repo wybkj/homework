@@ -61,7 +61,7 @@ def process_video(video_path, zones_config, output_video, output_log,
     output_log_path.parent.mkdir(parents=True, exist_ok=True)
 
     # 创建视频写入器
-    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+    fourcc = cv2.VideoWriter_fourcc(*'avc1')
     out = cv2.VideoWriter(str(output_video_path), fourcc, fps, (width, height))
 
     # 处理视频

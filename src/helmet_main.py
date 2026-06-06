@@ -52,7 +52,7 @@ def process_video(detector, video_path, output_dir):
     print(f"[INFO] 视频信息: {width}x{height}, {fps:.1f}fps, {total}帧, {total/fps:.1f}s")
 
     out_path = output_dir / f"helmet_{video_path.stem}.mp4"
-    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+    fourcc = cv2.VideoWriter_fourcc(*'avc1')
     writer = cv2.VideoWriter(str(out_path), fourcc, fps, (width, height))
 
     frame_idx   = 0
